@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Jarramplas · Asistente de Javi</title>
+  <meta name="theme-color" content="#09090b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Jarramplas">
+
+  <!-- Manifiesto PWA en línea (Data URL) para instalación en Android/Chrome/Samsung -->
+  <link rel="manifest" id="pwa-manifest" href='data:application/manifest+json;utf8,{"name":"Jarramplas - Asistente de Javi","short_name":"Jarramplas","start_url":".","display":"standalone","background_color":"#09090b","theme_color":"#09090b","orientation":"portrait","icons":[{"src":"data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 192 192%22><rect width=%22192%22 height=%22192%22 rx=%2242%22 fill=%22%2318181b%22/><text x=%2296%22 y=%22126%22 font-family=%22sans-serif%22 font-size=%2296%22 font-weight=%22bold%22 fill=%22%2310b981%22 text-anchor=%22middle%22>J</text></svg>","sizes":"192x192","type":"image/svg+xml"}]}'>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            surface: '#111114',
+            card: '#18181c',
+            borderSubtle: '#27272c',
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Iconos Phosphor (ligeros y modernos) -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+  <style>
+    body {
+      background-color: #09090b;
+      color: #f4f4f5;
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Scrollbar discreta en modo oscuro */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+    .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .animate-pulse-soft { animation: pulse-soft 2s ease-in-out infinite; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- ==================== CABECERA PRINCIPAL ==================== -->
+  <header class="sticky top-0 z-30 bg-[#09090b]/90 backdrop-blur-md border-b border-borderSubtle">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Avatar / Logo Jarramplas -->
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
+          <span class="text-emerald-400 font-bold text-lg">J</span>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base font-bold tracking-tight text-zinc-100 truncate">Jarramplas</h1>
+            <span id="status-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse-soft shrink-0"></span>
+          </div>
+          <p id="status-label" class="text-xs text-zinc-400 truncate">Cargando estado en Badajoz...</p>
+        </div>
+      </div>
+
+      <!-- Botón Instalar PWA -->
+      <button id="btn-install-pwa" onclick="openInstallModal()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-card hover:bg-zinc-800 border border-borderSubtle text-xs font-medium text-zinc-200 transition active:scale-95 shrink-0">
+        <i class="ph ph-device-mobile-camera text-emerald-400 text-sm"></i>
+        <span>Instalar</span>
+      </button>
+    </div>
+
+    <!-- Barra de navegación modular (Pestañas) -->
+    <nav class="max-w-3xl mx-auto px-4 flex items-center gap-1 overflow-x-auto no-scrollbar pb-0">
+      <button data-tab="chat" onclick="switchTab('chat')" class="tab-btn active-tab flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-medium border-b-2 border-emerald-400 text-emerald-400 whitespace-nowrap transition">
+        <i class="ph ph-chat-teardrop-text text-sm"></i>
+        Chat
+      </button>
+      <button data-tab="tasks" id="nav-tasks" onclick="switchTab('tasks')" class="tab-btn flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-medium border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 whitespace-nowrap transition">
+        <i class="ph ph-check-square-offset text-sm"></i>
+        Tareas
+        <span id="tasks-badge" class="ml-0.5 px-1.5 py-0.5 text-[10px] rounded-full bg-zinc-800 text-zinc-300">0</span>
+      </button>
+      <button data-tab="drafts" id="nav-drafts" onclick="switchTab('drafts')" class="tab-btn flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-medium border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 whitespace-nowrap transition">
+        <i class="ph ph-note-pencil text-sm"></i>
+        Borradores
+      </button>
+      <button data-tab="settings" onclick="switchTab('settings')" class="tab-btn flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-medium border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 whitespace-nowrap transition">
+        <i class="ph ph-sliders-horizontal text-sm"></i>
+        Ajustes
+      </button>
+    </nav>
+  </header>
+
+  <!-- ==================== CONTENIDO PRINCIPAL ==================== -->
+  <main class="flex-1 w-full max-w-3xl mx-auto flex flex-col">
+
+    <!-- 1. MÓDULO: CHAT INTERACTIVO -->
+    <section id="tab-chat" class="tab-panel flex-1 flex flex-col h-full">
+      <!-- Contenedor de mensajes -->
+      <div id="chat-messages" class="flex-1 px-4 py-4 space-y-4 overflow-y-auto pb-40">
+        <!-- Los mensajes se renderizan dinámicamente desde localStorage -->
+      </div>
+
+      <!-- Barra inferior fija de sugerencias y entrada -->
+      <div class="fixed bottom-0 left-0 right-0 bg-[#09090b]/95 backdrop-blur-md border-t border-borderSubtle safe-bottom">
+        <div class="max-w-3xl mx-auto px-4 pt-2.5 pb-3 space-y-2.5">
+          <!-- Sugerencias rápidas contextuales (según horario laboral o personal) -->
+          <div id="quick-suggestions" class="flex gap-2 overflow-x-auto pb-0.5"></div>
+
+          <!-- Input + Botón voz + Enviar -->
+          <form id="chat-form" onsubmit="handleChatSubmit(event)" class="flex items-center gap-2">
+            <button type="button" id="btn-voice" onclick="toggleVoiceInput()" title="Dictar por voz" class="p-3 rounded-xl bg-card hover:bg-zinc-800 border border-borderSubtle text-zinc-300 transition active:scale-95 shrink-0">
+              <i id="voice-icon" class="ph ph-microphone text-lg"></i>
+            </button>
+
+            <input id="chat-input" type="text" placeholder="Escribe a Jarramplas..." autocomplete="off"
+              class="flex-1 min-w-0 bg-card border border-borderSubtle focus:border-emerald-500/60 focus:outline-none rounded-xl px-4 py-3 text-sm text-zinc-100 placeholder-zinc-500 transition">
+
+            <button type="submit" title="Enviar" class="p-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold transition active:scale-95 shrink-0">
+              <i class="ph ph-paper-plane-right text-lg"></i>
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. MÓDULO: TAREAS Y RECORDATORIOS -->
+    <section id="tab-tasks" class="tab-panel hidden px-4 py-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-semibold text-zinc-100">Tareas y recordatorios</h2>
+          <p class="text-xs text-zinc-400">Organizado por tu horario en Badajoz (8:00–15:00).</p>
+        </div>
+
+        <!-- Filtros de franja -->
+        <div class="flex items-center gap-1 bg-card p-1 rounded-xl border border-borderSubtle self-start">
+          <button onclick="setTaskFilter('all')" data-filter="all" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-800 text-zinc-100 transition">Todas</button>
+          <button onclick="setTaskFilter('work')" data-filter="work" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-zinc-200 transition">Mañana / Trabajo</button>
+          <button onclick="setTaskFilter('personal')" data-filter="personal" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-zinc-200 transition">Tarde / Personal</button>
+        </div>
+      </div>
+
+      <!-- Formulario nueva tarea -->
+      <form onsubmit="addTask(event)" class="bg-card border border-borderSubtle rounded-2xl p-3.5 space-y-3">
+        <input id="task-input" type="text" placeholder="¿Qué necesitas recordar, Javi?" required
+          class="w-full bg-surface border border-borderSubtle focus:border-emerald-500/60 focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2">
+            <label class="text-xs text-zinc-400">Franja:</label>
+            <select id="task-category" class="bg-surface border border-borderSubtle rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-emerald-500/60">
+              <option value="work">Mañana / Trabajo (8:00–15:00)</option>
+              <option value="personal">Tarde / Personal (15:00+ / Findes)</option>
+            </select>
+          </div>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-semibold transition active:scale-95">
+            + Añadir
+          </button>
+        </div>
+      </form>
+
+      <!-- Lista de tareas -->
+      <div id="tasks-list" class="space-y-2"></div>
+    </section>
+
+    <!-- 3. MÓDULO: BORRADORES RÁPIDOS -->
+    <section id="tab-drafts" class="tab-panel hidden px-4 py-5 space-y-4">
+      <div>
+        <h2 class="text-base font-semibold text-zinc-100">Borradores rápidos</h2>
+        <p class="text-xs text-zinc-400">Plantillas listas para copiar, ajustar y enviar cuando tú decidas.</p>
+      </div>
+
+      <div id="drafts-grid" class="grid grid-cols-1 gap-3">
+        <!-- Se renderizan dinámicamente -->
+      </div>
+    </section>
+
+    <!-- 4. MÓDULO: AJUSTES Y CONFIGURACIÓN DE IA -->
+    <section id="tab-settings" class="tab-panel hidden px-4 py-5 space-y-5">
+      <div>
+        <h2 class="text-base font-semibold text-zinc-100">Ajustes y expansión futura</h2>
+        <p class="text-xs text-zinc-400">Configura tu conexión de IA y activa o desactiva módulos.</p>
+      </div>
+
+      <!-- Configuración API de Gemini -->
+      <div class="bg-card border border-borderSubtle rounded-2xl p-4 space-y-3">
+        <div class="flex items-center gap-2">
+          <i class="ph ph-sparkle text-emerald-400 text-lg"></i>
+          <h3 class="text-sm font-semibold text-zinc-100">Clave de API de Gemini (Opcional)</h3>
+        </div>
+        <p class="text-xs text-zinc-400 leading-relaxed">
+          Se guarda únicamente en el almacenamiento local de tu dispositivo. Cuando la añadas, el chat podrá conectarse directamente a Gemini para respuestas avanzadas en tiempo real.
+        </p>
+        <div class="flex gap-2">
+          <input id="api-key-input" type="password" placeholder="AIzaSy..."
+            class="flex-1 min-w-0 bg-surface border border-borderSubtle focus:border-emerald-500/60 focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500">
+          <button onclick="saveApiKey()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-semibold transition active:scale-95 shrink-0">
+            Guardar
+          </button>
+        </div>
+        <p id="api-key-status" class="text-[11px] text-zinc-500"></p>
+      </div>
+
+      <!-- Selector de módulos (Arquitectura modular) -->
+      <div class="bg-card border border-borderSubtle rounded-2xl p-4 space-y-3">
+        <div class="flex items-center gap-2">
+          <i class="ph ph-squares-four text-emerald-400 text-lg"></i>
+          <h3 class="text-sm font-semibold text-zinc-100">Módulos activos</h3>
+        </div>
+        <div class="divide-y divide-borderSubtle">
+          <label class="py-2.5 flex items-center justify-between cursor-pointer">
+            <div>
+              <p class="text-sm text-zinc-200">Tareas y recordatorios</p>
+              <p class="text-xs text-zinc-500">Pestaña de gestión por franja horaria</p>
+            </div>
+            <input type="checkbox" id="toggle-tasks" onchange="toggleModule('tasks', this.checked)" class="w-4 h-4 accent-emerald-500 rounded">
+          </label>
+          <label class="py-2.5 flex items-center justify-between cursor-pointer">
+            <div>
+              <p class="text-sm text-zinc-200">Borradores rápidos</p>
+              <p class="text-xs text-zinc-500">Plantillas de correo, WhatsApp y notas</p>
+            </div>
+            <input type="checkbox" id="toggle-drafts" onchange="toggleModule('drafts', this.checked)" class="w-4 h-4 accent-emerald-500 rounded">
+          </label>
+        </div>
+      </div>
+
+      <!-- Acciones de datos -->
+      <div class="bg-card border border-borderSubtle rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-semibold text-zinc-100">Historial del chat</h3>
+          <p class="text-xs text-zinc-400">Limpia los mensajes guardados localmente.</p>
+        </div>
+        <button onclick="clearChatHistory()" class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-red-500/20 hover:text-red-400 border border-borderSubtle text-xs font-medium text-zinc-300 transition active:scale-95">
+          Borrar historial
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL: INSTALAR PWA ==================== -->
+  <div id="install-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-card border border-borderSubtle rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
+            <i class="ph ph-download-simple text-emerald-400 text-lg"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-zinc-100">Instalar Jarramplas</h3>
+            <p class="text-xs text-zinc-400">Acceso directo en tu Android</p>
+          </div>
+        </div>
+        <button onclick="closeInstallModal()" class="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800">
+          <i class="ph ph-x text-lg"></i>
+        </button>
+      </div>
+
+      <div id="install-prompt-box" class="hidden">
+        <button onclick="triggerNativeInstall()" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold text-sm transition">
+          Instalar ahora en el móvil
+        </button>
+      </div>
+
+      <div class="space-y-2.5 text-xs text-zinc-300 leading-relaxed bg-surface p-3.5 rounded-xl border border-borderSubtle">
+        <p class="font-medium text-zinc-100">Pasos rápidos (Chrome / Samsung Browser):</p>
+        <ol class="list-decimal list-inside space-y-1.5 text-zinc-400">
+          <li>Toca el menú de <strong class="text-zinc-200">tres puntos (⋮)</strong> arriba o abajo.</li>
+          <li>Pulsa <strong class="text-zinc-200">Añadir a pantalla de inicio</strong> (o <em>Instalar aplicación</em>).</li>
+          <li>Confirma y tendrás el icono de <strong class="text-emerald-400">Jarramplas</strong> en tu escritorio.</li>
+        </ol>
+      </div>
+
+      <button onclick="closeInstallModal()" class="w-full py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium transition">
+        Entendido
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast / Notificación discreta (sin alert) -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-xl bg-zinc-900 border border-emerald-500/40 text-xs font-medium text-emerald-300 shadow-xl"></div>
+
+  <!-- ==================== LÓGICA MODULAR DE LA APP ==================== -->
+  <script>
+    /* ----------------------------------------------------------
+       1. ESTADO GLOBAL Y CLAVES DE ALMACENAMIENTO
+    ---------------------------------------------------------- */
+    const STORAGE_KEYS = {
+      CHAT: 'jarramplas_chat_v1',
+      TASKS: 'jarramplas_tasks_v1',
+      MODULES: 'jarramplas_modules_v1',
+      API_KEY: 'jarramplas_gemini_key_v1'
+    };
+
+    const STATE = {
+      isWorkTime: false,
+      taskFilter: 'all',
+      deferredInstallPrompt: null,
+      recognition: null,
+      isListening: false,
+      modules: { tasks: true, drafts: true }
+    };
+
+    const DRAFT_TEMPLATES = [
+      {
+        id: 'email-pro',
+        title: 'Correo profesional',
+        tag: 'Trabajo · 8:00–15:00',
+        content: 'Hola [Nombre],\n\nTe escribo brevemente para confirmar [asunto/propuesta]. Quedo pendiente de tu visto bueno para avanzar con el siguiente paso.\n\nUn saludo,\nJavi'
+      },
+      {
+        id: 'whatsapp-quick',
+        title: 'Mensaje WhatsApp rápido',
+        tag: 'Personal / Tarde',
+        content: 'Buenas, cuando tengas un hueco dime cómo te viene quedar hoy a partir de las 15:00 o el finde. ¡Un abrazo!'
+      },
+      {
+        id: 'note-quick',
+        title: 'Nota rápida de seguimiento',
+        tag: 'General',
+        content: '📌 Pendiente: [descripción]\n⏰ Franja ideal: [Mañana / Tarde]\n✅ Próximo paso: [acción concreta]'
+      }
+    ];
+
+    /* ----------------------------------------------------------
+       2. UTILIDADES UI (Toast, Portapapeles sin alert)
+    ---------------------------------------------------------- */
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => toast.classList.add('hidden'), 2400);
+    }
+
+    function copyText(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Copiado al portapapeles');
+      } catch {
+        showToast('No se pudo copiar automáticamente');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    /* ----------------------------------------------------------
+       3. DETECCIÓN DE HORARIO EN BADAJOZ (Europa/Madrid)
+    ---------------------------------------------------------- */
+    function updateTimeContext() {
+      const now = new Date();
+      const day = now.getDay(); // 0 = Dom, 1 = Lun ... 6 = Sáb
+      const hour = now.getHours();
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      const isWeekday = day >= 1 && day <= 5;
+      STATE.isWorkTime = isWeekday && hour >= 8 && hour < 15;
+
+      const label = document.getElementById('status-label');
+      const dot = document.getElementById('status-dot');
+
+      if (STATE.isWorkTime) {
+        label.textContent = `Horario laboral · ${hour}:${minutes} · Badajoz`;
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse-soft shrink-0';
+      } else {
+        label.textContent = `Tiempo personal / ocio · ${hour}:${minutes} · Badajoz`;
+        dot.className = 'w-2 h-2 rounded-full bg-sky-400 animate-pulse-soft shrink-0';
+      }
+
+      renderQuickSuggestions();
+    }
+
+    function renderQuickSuggestions() {
+      const container = document.getElementById('quick-suggestions');
+      const suggestions = STATE.isWorkTime
+        ? ['Organizar mi mañana', 'Borrador de correo', 'Añadir tarea de trabajo', 'Resumen rápido']
+        : ['Plan en Badajoz', 'Recados pendientes', 'Mensaje de WhatsApp', 'Organizar el finde'];
+
+      container.innerHTML = suggestions.map(text => `
+        <button type="button" onclick="sendQuickMessage('${text}')"
+          class="px-3 py-1.5 rounded-full bg-card hover:bg-zinc-800 border border-borderSubtle text-xs text-zinc-300 whitespace-nowrap transition active:scale-95 shrink-0">
+          ${text}
+        </button>
+      `).join('');
+    }
+
+    /* ----------------------------------------------------------
+       4. NAVEGACIÓN DE PESTAÑAS Y MÓDULOS
+    ---------------------------------------------------------- */
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      const target = document.getElementById(`tab-${tabName}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.classList.toggle('border-emerald-400', active);
+        btn.classList.toggle('text-emerald-400', active);
+        btn.classList.toggle('border-transparent', !active);
+        btn.classList.toggle('text-zinc-400', !active);
+      });
+    }
+
+    function loadModulesConfig() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.MODULES));
+        if (saved) STATE.modules = { ...STATE.modules, ...saved };
+      } catch {}
+      document.getElementById('toggle-tasks').checked = STATE.modules.tasks;
+      document.getElementById('toggle-drafts').checked = STATE.modules.drafts;
+      applyModulesVisibility();
+    }
+
+    function toggleModule(name, enabled) {
+      STATE.modules[name] = enabled;
+      localStorage.setItem(STORAGE_KEYS.MODULES, JSON.stringify(STATE.modules));
+      applyModulesVisibility();
+      showToast(`Módulo ${enabled ? 'activado' : 'ocultado'}`);
+    }
+
+    function applyModulesVisibility() {
+      document.getElementById('nav-tasks').classList.toggle('hidden', !STATE.modules.tasks);
+      document.getElementById('nav-drafts').classList.toggle('hidden', !STATE.modules.drafts);
+    }
+
+    /* ----------------------------------------------------------
+       5. CHAT INTERACTIVO (localStorage + Voz + Respuesta IA opcional)
+    ---------------------------------------------------------- */
+    function loadChatHistory() {
+      let messages = [];
+      try {
+        messages = JSON.parse(localStorage.getItem(STORAGE_KEYS.CHAT)) || [];
+      } catch {}
+
+      if (messages.length === 0) {
+        const greeting = STATE.isWorkTime
+          ? 'Buenas, Javi. Seguimos en horario laboral en Badajoz (8:00–15:00). ¿Qué organizamos o dejamos preparado ahora?'
+          : 'Buenas, Javi. Ya estás en tiempo personal. ¿Te ayudo con algún recado, borrador o plan por Badajoz?';
+        messages = [{ role: 'assistant', text: greeting, time: getNowTime() }];
+        localStorage.setItem(STORAGE_KEYS.CHAT, JSON.stringify(messages));
+      }
+      renderChat(messages);
+    }
+
+    function getNowTime() {
+      const n = new Date();
+      return `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function renderChat(messages) {
+      const container = document.getElementById('chat-messages');
+      container.innerHTML = messages.map(m => {
+        const isUser = m.role === 'user';
+        return `
+          <div class="flex ${isUser ? 'justify-end' : 'justify-start'}">
+            <div class="max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+              isUser
+                ? 'bg-emerald-500 text-zinc-950 font-medium rounded-br-sm'
+                : 'bg-card border border-borderSubtle text-zinc-200 rounded-bl-sm'
+            }">
+              <p class="whitespace-pre-wrap">${escapeHtml(m.text)}</p>
+              <p class="text-[10px] mt-1 ${isUser ? 'text-zinc-900/70 text-right' : 'text-zinc-500'}">${m.time || ''}</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function sendQuickMessage(text) {
+      document.getElementById('chat-input').value = text;
+      handleChatSubmit(new Event('submit'));
+    }
+
+    async function handleChatSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('chat-input');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+
+      const messages = JSON.parse(localStorage.getItem(STORAGE_KEYS.CHAT) || '[]');
+      messages.push({ role: 'user', text, time: getNowTime() });
+      localStorage.setItem(STORAGE_KEYS.CHAT, JSON.stringify(messages));
+      renderChat(messages);
+
+      const replyText = await generateAssistantReply(text);
+      messages.push({ role: 'assistant', text: replyText, time: getNowTime() });
+      localStorage.setItem(STORAGE_KEYS.CHAT, JSON.stringify(messages));
+      renderChat(messages);
+    }
+
+    async function generateAssistantReply(userText) {
+      const apiKey = localStorage.getItem(STORAGE_KEYS.API_KEY);
+      // Si Javi ha añadido su clave de Gemini en Ajustes, se usa la API real
+      if (apiKey) {
+        try {
+          const contextPrompt = `Eres Jarramplas, asistente personal cercano, directo y práctico de Javi en Badajoz (horario laboral L-V 8:00-15:00). Ahora está en ${STATE.isWorkTime ? 'horario laboral' : 'tiempo personal/ocio'}. Responde breve y claro.`;
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: `${contextPrompt}\n\nMensaje de Javi: ${userText}` }] }]
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const out = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (out) return out.trim();
+          }
+        } catch {
+          return 'No pude conectar con la API de Gemini ahora mismo. Revisa tu conexión o la clave en Ajustes.';
+        }
+      }
+
+      // Respuestas locales rápidas mientras no haya clave configurada
+      const lower = userText.toLowerCase();
+      if (lower.includes('tarea') || lower.includes('recordar')) {
+        return `Puedes añadirla en la pestaña Tareas y marcar si es de ${STATE.isWorkTime ? 'Mañana / Trabajo' : 'Tarde / Personal'}. Si quieres, dime el texto exacto y la dejamos organizada.`;
+      }
+      if (lower.includes('correo') || lower.includes('whatsapp') || lower.includes('borrador')) {
+        return 'Tienes plantillas listas para copiar y ajustar en la pestaña Borradores. Así no tienes que escribir desde cero.';
+      }
+      if (lower.includes('badajoz') || lower.includes('plan')) {
+        return STATE.isWorkTime
+          ? 'Ahora estás en horario de mañana (8:00–15:00). Mejor dejamos los planes en Badajoz para a partir de las 15:00 o el finde.'
+          : 'Buen momento para desconectar por Badajoz. ¿Buscas paseo, tomar algo tranquilo o dejar algún recado liquidado?';
+      }
+      return `Anotado: "${userText}". Para respuestas completas con IA en vivo dentro de esta PWA, puedes pegar tu clave de API de Gemini en la pestaña Ajustes cuando quieras.`;
+    }
+
+    function clearChatHistory() {
+      localStorage.removeItem(STORAGE_KEYS.CHAT);
+      loadChatHistory();
+      showToast('Historial reiniciado');
+    }
+
+    /* ----------------------------------------------------------
+       6. DICTADO POR VOZ (Web Speech API)
+    ---------------------------------------------------------- */
+    function toggleVoiceInput() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        showToast('Tu navegador no soporta dictado por voz');
+        return;
+      }
+
+      if (STATE.isListening && STATE.recognition) {
+        STATE.recognition.stop();
+        return;
+      }
+
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'es-ES';
+      recognition.interimResults = false;
+      STATE.recognition = recognition;
+
+      const btn = document.getElementById('btn-voice');
+      const icon = document.getElementById('voice-icon');
+
+      recognition.onstart = () => {
+        STATE.isListening = true;
+        btn.classList.add('border-emerald-400', 'text-emerald-400');
+        icon.className = 'ph ph-waveform text-lg animate-pulse';
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        document.getElementById('chat-input').value = transcript;
+        showToast('Dictado listo');
+      };
+
+      recognition.onerror = () => showToast('Error al capturar voz');
+      recognition.onend = () => {
+        STATE.isListening = false;
+        btn.classList.remove('border-emerald-400', 'text-emerald-400');
+        icon.className = 'ph ph-microphone text-lg';
+      };
+
+      recognition.start();
+    }
+
+    /* ----------------------------------------------------------
+       7. MÓDULO TAREAS (localStorage + Filtros)
+    ---------------------------------------------------------- */
+    function getTasks() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEYS.TASKS)) || [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveTasks(tasks) {
+      localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(tasks));
+      renderTasks();
+    }
+
+    function addTask(e) {
+      e.preventDefault();
+      const input = document.getElementById('task-input');
+      const category = document.getElementById('task-category').value;
+      const text = input.value.trim();
+      if (!text) return;
+
+      const tasks = getTasks();
+      tasks.unshift({ id: Date.now(), text, category, done: false });
+      input.value = '';
+      saveTasks(tasks);
+      showToast('Tarea añadida');
+    }
+
+    function toggleTask(id) {
+      const tasks = getTasks().map(t => t.id === id ? { ...t, done: !t.done } : t);
+      saveTasks(tasks);
+    }
+
+    function deleteTask(id) {
+      const tasks = getTasks().filter(t => t.id !== id);
+      saveTasks(tasks);
+    }
+
+    function setTaskFilter(filter) {
+      STATE.taskFilter = filter;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        const active = btn.dataset.filter === filter;
+        btn.classList.toggle('bg-zinc-800', active);
+        btn.classList.toggle('text-zinc-100', active);
+        btn.classList.toggle('text-zinc-400', !active);
+      });
+      renderTasks();
+    }
+
+    function renderTasks() {
+      const tasks = getTasks();
+      const pendingCount = tasks.filter(t => !t.done).length;
+      document.getElementById('tasks-badge').textContent = pendingCount;
+
+      const filtered = STATE.taskFilter === 'all' ? tasks : tasks.filter(t => t.category === STATE.taskFilter);
+      const list = document.getElementById('tasks-list');
+
+      if (filtered.length === 0) {
+        list.innerHTML = `<div class="text-center py-8 text-xs text-zinc-500 border border-dashed border-borderSubtle rounded-2xl">No hay tareas en esta vista.</div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(t => `
+        <div class="flex items-center justify-between gap-3 bg-card border border-borderSubtle rounded-xl px-3.5 py-3">
+          <button onclick="toggleTask(${t.id})" class="flex items-center gap-3 flex-1 min-w-0 text-left">
+            <i class="ph ${t.done ? 'ph-check-circle text-emerald-400' : 'ph-circle text-zinc-500'} text-xl shrink-0"></i>
+            <div class="min-w-0">
+              <p class="text-sm truncate ${t.done ? 'line-through text-zinc-500' : 'text-zinc-100'}">${escapeHtml(t.text)}</p>
+              <span class="text-[10px] ${t.category === 'work' ? 'text-emerald-400/80' : 'text-sky-400/80'}">
+                ${t.category === 'work' ? 'Mañana / Trabajo' : 'Tarde / Personal'}
+              </span>
+            </div>
+          </button>
+          <button onclick="deleteTask(${t.id})" title="Eliminar" class="p-1.5 text-zinc-500 hover:text-red-400 transition shrink-0">
+            <i class="ph ph-trash text-base"></i>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    /* ----------------------------------------------------------
+       8. MÓDULO BORRADORES Y AJUSTES API
+    ---------------------------------------------------------- */
+    function renderDrafts() {
+      const grid = document.getElementById('drafts-grid');
+      grid.innerHTML = DRAFT_TEMPLATES.map((d, i) => `
+        <div class="bg-card border border-borderSubtle rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-semibold text-zinc-100">${d.title}</h3>
+              <p class="text-[11px] text-zinc-500">${d.tag}</p>
+            </div>
+            <button onclick="copyDraft(${i})" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 transition active:scale-95">
+              <i class="ph ph-copy text-sm"></i> Copiar
+            </button>
+          </div>
+          <pre class="text-xs text-zinc-300 bg-surface border border-borderSubtle rounded-xl p-3 whitespace-pre-wrap font-sans leading-relaxed">${escapeHtml(d.content)}</pre>
+        </div>
+      `).join('');
+    }
+
+    function copyDraft(index) {
+      copyText(DRAFT_TEMPLATES[index].content);
+    }
+
+    function loadApiKeyStatus() {
+      const key = localStorage.getItem(STORAGE_KEYS.API_KEY);
+      const status = document.getElementById('api-key-status');
+      const input = document.getElementById('api-key-input');
+      if (key) {
+        input.value = key;
+        status.textContent = 'Clave guardada localmente. El chat usará Gemini cuando envíes un mensaje.';
+        status.className = 'text-[11px] text-emerald-400';
+      } else {
+        status.textContent = 'Sin clave configurada (modo local rápido activo).';
+        status.className = 'text-[11px] text-zinc-500';
+      }
+    }
+
+    function saveApiKey() {
+      const val = document.getElementById('api-key-input').value.trim();
+      if (val) {
+        localStorage.setItem(STORAGE_KEYS.API_KEY, val);
+        showToast('Clave de API guardada');
+      } else {
+        localStorage.removeItem(STORAGE_KEYS.API_KEY);
+        showToast('Clave eliminada');
+      }
+      loadApiKeyStatus();
+    }
+
+    /* ----------------------------------------------------------
+       9. MODAL E INSTALACIÓN PWA
+    ---------------------------------------------------------- */
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      STATE.deferredInstallPrompt = e;
+      document.getElementById('install-prompt-box').classList.remove('hidden');
+    });
+
+    function openInstallModal() {
+      const modal = document.getElementById('install-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeInstallModal() {
+      const modal = document.getElementById('install-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function triggerNativeInstall() {
+      if (!STATE.deferredInstallPrompt) return;
+      STATE.deferredInstallPrompt.prompt();
+      await STATE.deferredInstallPrompt.userChoice;
+      STATE.deferredInstallPrompt = null;
+      closeInstallModal();
+    }
+
+    /* ----------------------------------------------------------
+       10. INICIALIZACIÓN
+    ---------------------------------------------------------- */
+    window.addEventListener('DOMContentLoaded', () => {
+      updateTimeContext();
+      setInterval(updateTimeContext, 60000);
+      loadModulesConfig();
+      loadChatHistory();
+      renderTasks();
+      renderDrafts();
+      loadApiKeyStatus();
+    });
+  </script>
+</body>
+</html>
